@@ -1,0 +1,12 @@
+**
+!backend/
+!backend/pom.xml
+!backend/src/
+!backend/src/main/
+!backend/src/main/**
+!frontend/
+!frontend/**
+!nginx/
+!nginx/**
+**/.DS_Store
+**/.env*

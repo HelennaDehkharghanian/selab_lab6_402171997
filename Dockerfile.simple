@@ -1,0 +1,9 @@
+FROM maven:3.9-eclipse-temurin-17
+WORKDIR /project/backend
+COPY backend/pom.xml ./
+COPY backend/src/main ./src/main
+COPY frontend ../frontend
+RUN --mount=type=cache,id=selab5-maven,target=/root/.m2/repository,sharing=locked \
+    mvn -B -ntp -DskipTests package
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "target/selab-0.1.0.jar"]
