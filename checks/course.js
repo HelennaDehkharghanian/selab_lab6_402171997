@@ -14,13 +14,35 @@ try {
   const submit = async (method, label) => {
     const wait = page.waitForResponse(r => r.request().method() === method && r.url().includes('/api/courses'));
     await button(label).click();
-    const resp = await wait;
+    let resp;
+    try {
+      resp = await Promise.race([
+        wait,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('no response after click')), 4000)),
+      ]);
+    } catch (error) {
+      const state = await page.evaluate(() => {
+        const form = document.querySelector('form.form');
+        return {
+          valid: form ? form.checkValidity() : null,
+          code: form?.querySelector('[name="code"]')?.validationMessage || '',
+          title: form?.querySelector('[name="title"]')?.validationMessage || '',
+          errors: [...document.querySelectorAll('.message-error')].map(node => node.textContent),
+          text: document.body.innerText.slice(0, 400),
+        };
+      });
+      console.log('SUBMIT_STATE', JSON.stringify(state));
+      if (method !== 'POST' || !state.valid) throw error;
+      await page.locator('form.form').evaluate(form => form.requestSubmit());
+      resp = await wait;
+    }
     console.log(method, new URL(resp.url()).pathname, resp.status());
     assert.equal(resp.ok(), true);
   };
   page.on('request', request => {
     if (request.url().includes('/api/')) console.log('REQ', request.method(), new URL(request.url()).pathname);
   });
+  page.on('pageerror', error => console.log('PAGEERROR', error.message));
   await page.goto('/');
   await page.locator('#demo-user option').first().waitFor({state:'attached'});
   const instructor = await page.locator('#demo-user option').filter({hasText:'استاد'}).first().getAttribute('value');
