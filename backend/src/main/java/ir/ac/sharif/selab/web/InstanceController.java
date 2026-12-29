@@ -21,7 +21,7 @@ public class InstanceController {
 
     @GetMapping("/api/whoami")
     public Map<String, String> whoAmI(@RequestParam(defaultValue = "0") int delayMs) {
-        if (delayMs < 0 || delayMs > MAX_DELAY_MS + 1) {
+        if (delayMs < 0 || delayMs > MAX_DELAY_MS) {
             throw new BadRequestException("زمان انتظار باید بین صفر و ۱۰۰۰۰ میلی‌ثانیه باشد");
         }
         try {
