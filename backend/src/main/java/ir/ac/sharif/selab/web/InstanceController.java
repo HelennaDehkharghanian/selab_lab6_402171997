@@ -12,6 +12,9 @@ public class InstanceController {
     private static final int MAX_DELAY_MS = 10000;
     private final String instance;
 
+    @Value("${APP_VERSION:local}")
+    private String version;
+
     public InstanceController(@Value("${HOSTNAME:local}") String instance) {
         this.instance = instance;
     }
@@ -27,6 +30,6 @@ public class InstanceController {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("انتظار قطع شد", exception);
         }
-        return Map.of("instance", instance);
+        return Map.of("instance", instance, "version", version);
     }
 }

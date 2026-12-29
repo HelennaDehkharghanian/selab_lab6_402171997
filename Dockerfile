@@ -12,8 +12,10 @@ FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
 COPY --from=build /project/backend/target/selab-*.jar app.jar
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60 -XX:InitialRAMPercentage=15"
+ARG APP_VERSION=local
+ENV APP_VERSION=${APP_VERSION}
 USER 10001:10001
 EXPOSE 8080
-HEALTHCHECK --interval=10s --timeout=4s --start-period=60s --retries=4 \
+HEALTHCHECK --interval=10s --timeout=4s --start-period=180s --retries=4 \
     CMD wget -q -O - http://127.0.0.1:8080/actuator/health | grep -q '"status":"UP"' || exit 1
 ENTRYPOINT ["java", "-jar", "app.jar"]
