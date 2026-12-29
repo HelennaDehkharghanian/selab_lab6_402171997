@@ -9,6 +9,8 @@ docker compose up -d --build
 
 پس از آماده شدن سرویس‌ها، [سامانه](http://127.0.0.1:8080) را باز کنید. برای دیدن روش ساخت، بررسی توزیع بار و پاسخ پرسش‌ها، [گزارش آزمایش پنجم](docs/labs/docker-nginx-report.md) را بخوانید.
 
+گزارش آزمایش ششم در [docs/labs/ci-cd-report.md](docs/labs/ci-cd-report.md) است.
+
 ---
 
 # سامانه مدیریت درس و تکلیف
