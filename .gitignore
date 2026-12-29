@@ -30,3 +30,9 @@ Thumbs.db
 
 # Environment overrides
 .env
+
+node_modules/
+__pycache__/
+.evidence/
+.env.*
+!.env.example

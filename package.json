@@ -1,0 +1,11 @@
+{
+  "name": "selab-checks",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint frontend/src checks",
+    "test": "node --test checks/*.test.js",
+    "e2e": "node checks/course.js"
+  },
+  "devDependencies": {"eslint":"9.39.1","playwright":"1.56.1"}
+}
