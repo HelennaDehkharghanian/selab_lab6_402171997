@@ -13,4 +13,7 @@ cleanup() {
 python3 checks/prepare-e2e.py "$dir"
 trap cleanup EXIT
 "${compose[@]}" up -d --build --wait
-BASE_URL="http://127.0.0.1:$HTTP_PORT" node checks/course.js
+if ! BASE_URL="http://127.0.0.1:$HTTP_PORT" node checks/course.js; then
+  "${compose[@]}" logs --no-color || true
+  exit 1
+fi

@@ -18,12 +18,20 @@ try {
     console.log(method, new URL(resp.url()).pathname, resp.status());
     assert.equal(resp.ok(), true);
   };
+  page.on('request', request => {
+    if (request.url().includes('/api/')) console.log('REQ', request.method(), new URL(request.url()).pathname);
+  });
   await page.goto('/');
   await page.locator('#demo-user option').first().waitFor({state:'attached'});
   const instructor = await page.locator('#demo-user option').filter({hasText:'استاد'}).first().getAttribute('value');
+  const coursesLoaded = page.waitForResponse(r => r.request().method() === 'GET' && r.url().includes('/api/courses'));
   await page.selectOption('#demo-user', instructor);
+  await coursesLoaded;
+  await button('ایجاد درس').waitFor();
   await page.fill('[name="code"]', code);
   await page.fill('[name="title"]', title);
+  assert.equal(await page.inputValue('[name="code"]'), code);
+  assert.equal(await page.inputValue('[name="title"]'), title);
   await submit('POST','ایجاد درس');
   await card.getByText(title, {exact:true}).waitFor();
   await card.getByRole('link').click();
