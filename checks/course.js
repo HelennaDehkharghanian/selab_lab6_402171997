@@ -1,0 +1,48 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+
+const baseURL = process.env.BASE_URL || 'http://127.0.0.1:18662';
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+try {
+  const page = await browser.newPage({baseURL, locale: 'fa-IR'});
+  page.setDefaultTimeout(15000);
+  const code = 'E2E-' + Date.now();
+  const title = 'درس آزمایشی ' + code;
+  const renamed = 'ویرایش ' + code;
+  const button = name => page.getByRole('button', {name, exact: true});
+  const card = page.locator('article.card').filter({hasText: code});
+  const submit = async (method, label) => {
+    const wait = page.waitForResponse(r => r.request().method() === method && r.url().includes('/api/courses'));
+    await button(label).click();
+    const resp = await wait;
+    console.log(method, new URL(resp.url()).pathname, resp.status());
+    assert.equal(resp.ok(), true);
+  };
+  await page.goto('/');
+  await page.locator('#demo-user option').first().waitFor({state:'attached'});
+  const instructor = await page.locator('#demo-user option').filter({hasText:'استاد'}).first().getAttribute('value');
+  await page.selectOption('#demo-user', instructor);
+  await page.fill('[name="code"]', code);
+  await page.fill('[name="title"]', title);
+  await submit('POST','ایجاد درس');
+  await card.getByText(title, {exact:true}).waitFor();
+  await card.getByRole('link').click();
+  await page.getByRole('heading',{name:title,exact:true}).waitFor();
+  console.log('GET course details rendered');
+  await page.getByRole('link',{name:'بازگشت به درس‌ها'}).click();
+  await card.getByLabel('نام جدید').fill(renamed);
+  await submit('PATCH','ویرایش درس');
+  await card.getByText(renamed, {exact:true}).waitFor();
+  await page.reload();
+  await card.getByText(renamed, {exact:true}).waitFor();
+  await submit('DELETE','حذف درس');
+  await card.waitFor({state:'detached'});
+  await page.reload();
+  await button('ایجاد درس').waitFor();
+  assert.equal(await card.count(), 0);
+  console.log('CRUD passed through Nginx, including reload after edit and delete');
+} finally {
+  await browser.close();
+}
+
+debugger;

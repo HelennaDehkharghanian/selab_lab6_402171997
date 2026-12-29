@@ -1,0 +1,73 @@
+name: CI and deployment
+on:
+  push:
+    branches: [experiment/ci-cd]
+  pull_request:
+    branches: [experiment/ci-cd]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: bash checks/lint-java.sh
+
+  test-backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: lab6
+          POSTGRES_USER: lab6
+          POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}-ci
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U lab6 -d lab6"
+          --health-interval 3s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Unit and regression tests
+        working-directory: backend
+        run: bash mvnw -B -ntp test
+      - name: PostgreSQL round trip
+        working-directory: backend
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:${{ job.services.postgres.ports[5432] }}/lab6
+          SPRING_DATASOURCE_USERNAME: lab6
+          SPRING_DATASOURCE_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}-ci
+        run: bash mvnw -B -ntp -Dtest=PostgresIT test
+
+  test-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - name: Course CRUD through the browser
+        run: bash checks/e2e.sh
