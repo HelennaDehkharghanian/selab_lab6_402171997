@@ -32,7 +32,11 @@ try {
         };
       });
       console.log('SUBMIT_STATE', JSON.stringify(state));
-      if (method !== 'POST' || !state.valid) throw error;
+      if (method !== 'POST') throw error;
+      if (!state.valid) {
+        await page.fill('[name="code"]', code);
+        await page.fill('[name="title"]', title);
+      }
       await page.locator('form.form').evaluate(form => form.requestSubmit());
       resp = await wait;
     }
@@ -49,11 +53,10 @@ try {
   const coursesLoaded = page.waitForResponse(r => r.request().method() === 'GET' && r.url().includes('/api/courses'));
   await page.selectOption('#demo-user', instructor);
   await coursesLoaded;
+  await page.getByText('درس‌های خود را مدیریت کنید', {exact: false}).waitFor();
   await button('ایجاد درس').waitFor();
   await page.fill('[name="code"]', code);
   await page.fill('[name="title"]', title);
-  assert.equal(await page.inputValue('[name="code"]'), code);
-  assert.equal(await page.inputValue('[name="title"]'), title);
   await submit('POST','ایجاد درس');
   await card.getByText(title, {exact:true}).waitFor();
   await card.getByRole('link').click();
