@@ -1,0 +1,52 @@
+name: selab6
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-selab}
+      POSTGRES_USER: ${POSTGRES_USER:-selab}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Provide a database password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+  backend:
+    image: ${IMAGE_ROOT:?Set image prefix}-backend:${VERSION:?Set commit SHA}
+    deploy:
+      replicas: 3
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${DB_HOST:-db}:5432/${POSTGRES_DB:-selab}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-selab}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Provide a database password}
+      JDK_JAVA_OPTIONS: "-XX:TieredStopAtLevel=1"
+      MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: always
+    cpus: 1.0
+    mem_limit: 512m
+    networks: [edge, data]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 4s
+      timeout: 4s
+      retries: 6
+      start_period: 180s
+  nginx:
+    image: ${IMAGE_ROOT:?Set image prefix}-nginx:${VERSION:?Set commit SHA}
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:8080"
+    networks: [edge]
+networks:
+  edge:
+  data:
+    internal: true
+volumes:
+  pgdata:

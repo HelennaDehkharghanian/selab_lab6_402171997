@@ -53,7 +53,7 @@ jobs:
       - name: PostgreSQL round trip
         working-directory: backend
         env:
-          SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:${{ job.services.postgres.ports[5432] }}/lab6
+          SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:${{ job.services.postgres.ports['5432'] }}/lab6
           SPRING_DATASOURCE_USERNAME: lab6
           SPRING_DATASOURCE_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}-ci
         run: bash mvnw -B -ntp -Dtest=PostgresIT test
@@ -111,3 +111,45 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish the exact images from build
         run: bash checks/publish.sh
+
+  deploy:
+    needs: push
+    if: github.event_name == 'push' && github.ref == 'refs/heads/experiment/ci-cd'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: read
+    concurrency:
+      group: selab6-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            deploy
+            docker-compose.prod.yml
+          sparse-checkout-cone-mode: false
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Bootstrap known release, deploy and check the new commit
+        shell: bash
+        run: |
+          test ! -d backend
+          export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          export IMAGE_ROOT="ghcr.io/${GITHUB_REPOSITORY,,}"
+          export VERSION="$GITHUB_SHA" BASELINE="$(cat deploy/first-version)"
+          bash deploy/run.sh
+      - name: Preserve monitoring data even if rollback was necessary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployment-checks
+          path: |
+            .evidence/requests.csv
+            .evidence/healthy.json
+          include-hidden-files: true
